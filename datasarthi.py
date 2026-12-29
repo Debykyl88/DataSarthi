@@ -46,7 +46,7 @@ def has_issues(report):
     ))
 
 
-def render_html(report):
+def render_html(report, *, failures=()):
     """Render a self-contained report with escaped headers and no row values."""
     valid = report["valid_records"]
     invalid = report["malformed_records"]
@@ -61,7 +61,11 @@ def render_html(report):
     examples = "".join(f'<li>Record {r["record"]:,} has {r["fields"]} fields. '
                        f'Expected {len(rows)}.</li>' for r in report["malformed_examples"])
     detail = f"<h2>First malformed records</h2><ul>{examples}</ul>" if examples else ""
-    status = "Review needed" if has_issues(report) else "Checks passed"
+    status = "Review needed" if failures or has_issues(report) else "Checks passed"
+    warnings = ""
+    if failures:
+        items = "".join(f"<li>{escape(message)}</li>" for message in failures)
+        warnings = f"<h2>Unmet requirements</h2><ul>{items}</ul>"
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DataSarthi · CSV audit</title>
@@ -74,7 +78,7 @@ td,th{{text-align:left;padding:12px;border-bottom:1px solid #d2ded8;overflow-wra
 thead{{background:#155949;color:white}}small{{color:#953e00}}p{{color:#445d56}}
 </style><header><b>DataSarthi</b><span>{status}</span></header>
 <h1>{valid:,} valid records · {invalid:,} malformed</h1>
-<p>{len(rows)} columns. Counts below exclude malformed records.</p>
+{warnings}<p>{len(rows)} columns. Counts below exclude malformed records.</p>
 <section><table><thead><tr><th>#</th><th>Column</th><th>Missing</th><th>Padded</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></section>{detail}
 <p>Record numbers start after the header. A quoted multiline field stays in one record.</p></html>"""
@@ -99,24 +103,24 @@ def main():
         parser.error("--require-column cannot be blank")
     try:
         report = audit(args.file, args.delimiter, args.missing)
+        failures = []
+        valid = report["valid_records"]
+        if valid < args.min_rows:
+            failures.append(f"Expected at least {args.min_rows} valid records, found {valid}")
+        if required:
+            headers = {col["name"].casefold() for col in report["columns"]}
+            for name in required:
+                if name.casefold() not in headers:
+                    failures.append(f"Missing required column: {name}")
         if args.html:
             with open(args.html, "x", encoding="utf-8") as output:
-                output.write(render_html(report))
+                output.write(render_html(report, failures=failures))
     except (OSError, ValueError, TypeError, csv.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    failed = args.fail_on_issues and has_issues(report)
-    valid = report["valid_records"]
-    if valid < args.min_rows:
-        print(f"Expected at least {args.min_rows} valid records, found {valid}", file=sys.stderr)
-        failed = True
-    if required:
-        headers = {col["name"].casefold() for col in report["columns"]}
-        for name in required:
-            if name.casefold() not in headers:
-                print(f"Missing required column: {name}", file=sys.stderr)
-                failed = True
-    if failed:
+    for message in failures:
+        print(message, file=sys.stderr)
+    if failures or (args.fail_on_issues and has_issues(report)):
         raise SystemExit(1)
 
 

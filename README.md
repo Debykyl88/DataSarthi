@@ -45,7 +45,7 @@ JSON goes to standard output. Exit code 0 means the scan completed. With --fail-
 
 The second command checks that the export has at least one valid record and both named columns.
 Either check can fail independently of `--fail-on-issues`. A failed check exits with code 1
-and explains the problem on standard error without changing the JSON report.
+and explains the problem on standard error and in the optional HTML report. JSON stays unchanged.
 
 - `--min-rows N` accepts a nonnegative integer (default 0). The header and records with the wrong field count do not count.
 - Repeat `--require-column NAME` for each required header. Matching ignores surrounding whitespace and case. Blank requests are invalid. Duplicate headers satisfy the name check but still fail `--fail-on-issues`.

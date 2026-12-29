@@ -81,3 +81,24 @@ class ReportTests(unittest.TestCase):
     def test_no_denominator(self):
         self.path.write_text("header\n")
         self.assertIn("—", render_html(audit(self.path)))
+
+    def test_html_reflects_requirements_without_changing_json(self):
+        data = "id,city\n1,Agra\n"
+        baseline = self.cli(data).stdout
+        for i, (args, expected) in enumerate([
+            (["--min-rows", "2"], ["Expected at least 2 valid records, found 1"]),
+            (["--require-column", "<tax>"], ["Missing required column: &lt;tax&gt;"]),
+            (["--min-rows", "2", "--require-column", "tax"],
+             ["Expected at least 2", "Missing required column: tax"]),
+            (["--min-rows", "1", "--require-column", "CITY"], []),
+        ]):
+            with self.subTest(args=args):
+                out = self.path.with_name(f"report-{i}.html")
+                result = self.cli(data, "--html", out, *args, strict=False)
+                self.assertEqual(result.stdout, baseline)
+                self.assertEqual(result.returncode, 1 if expected else 0)
+                html = out.read_text(encoding="utf-8")
+                self.assertEqual("Checks passed" in html, not expected)
+                self.assertNotIn("<tax>", html)
+                for message in expected:
+                    self.assertIn(message, html)
