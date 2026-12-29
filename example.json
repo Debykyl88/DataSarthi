@@ -1,0 +1,33 @@
+{
+  "valid_records": 3,
+  "malformed_records": 1,
+  "malformed_examples": [
+    {
+      "record": 3,
+      "fields": 2
+    }
+  ],
+  "columns": [
+    {
+      "position": 1,
+      "name": "order_id",
+      "duplicate": false,
+      "missing": 0,
+      "padded": 0
+    },
+    {
+      "position": 2,
+      "name": "city",
+      "duplicate": false,
+      "missing": 0,
+      "padded": 1
+    },
+    {
+      "position": 3,
+      "name": "amount",
+      "duplicate": false,
+      "missing": 1,
+      "padded": 0
+    }
+  ]
+}
