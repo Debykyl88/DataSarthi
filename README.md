@@ -41,9 +41,17 @@ From the project folder, run `python -m pip install .`. This adds the datasarthi
 
 ```sh
 datasarthi sample.csv --missing NA --fail-on-issues
+datasarthi sample.csv --min-rows 1 --require-column city --require-column amount
 ```
 
 JSON goes to standard output. Exit code 0 means the scan completed. With --fail-on-issues, exit code 1 means the scan found malformed records, empty or duplicate headers, missing cells or padded values. Code 2 indicates an input, argument or output error. HTML output uses a new filename to avoid overwriting data.
+
+The second command checks that the export has at least one valid record and both named columns.
+Either check can fail independently of `--fail-on-issues`. A failed check exits with code 1
+and explains the problem on standard error without changing the JSON report.
+
+- `--min-rows N` accepts a nonnegative integer (default 0). The header and records with the wrong field count do not count.
+- Repeat `--require-column NAME` for each required header. Matching ignores surrounding whitespace and case. Blank requests are invalid. Duplicate headers satisfy the name check but still fail `--fail-on-issues`.
 
 ## Python
 
