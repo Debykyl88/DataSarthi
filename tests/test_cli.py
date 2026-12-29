@@ -14,10 +14,46 @@ class ReportTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "sales.csv"
 
-    def cli(self, data, *args):
+    def cli(self, data, *args, strict=True):
         self.path.write_text(data, encoding="utf-8")
-        return subprocess.run([sys.executable, "-m", "datasarthi", str(self.path),
-                               "--fail-on-issues", *args], capture_output=True)
+        cmd = [sys.executable, "-m", "datasarthi", str(self.path)]
+        if strict:
+            cmd.append("--fail-on-issues")
+        return subprocess.run([*cmd, *args], capture_output=True)
+
+    def test_min_rows(self):
+        self.assertEqual(self.cli("a,b\n").returncode, 0)
+        self.assertEqual(self.cli("a,b\n", "--min-rows", "0").returncode, 0)
+        for rows, expected in [("", 1), ("1,2\n", 1), ("1,2\n3,4\n", 0)]:
+            with self.subTest(rows=rows):
+                result = self.cli("a,b\n" + rows, "--min-rows", "2", strict=False)
+                self.assertEqual(result.returncode, expected)
+
+    def test_combined_requirements(self):
+        result = self.cli("order_id, City \n1,Delhi\nprivate", "--min-rows", "2",
+                          "--require-column", " city ", "--require-column", "amount",
+                          strict=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["valid_records"], 1)
+        self.assertIn(b"at least 2 valid records, found 1", result.stderr)
+        self.assertIn(b"amount", result.stderr)
+        self.assertNotIn(b"city", result.stderr.lower())
+        self.assertNotIn(b"private", result.stderr)
+
+    def test_required_column(self):
+        args = ("--require-column", " city ")
+        self.assertEqual(self.cli("order_id, City ", *args).returncode, 0)
+        self.assertEqual(self.cli("City,city", *args, strict=False).returncode, 0)
+        self.assertEqual(self.cli("City,city", *args).returncode, 1)
+        result = self.cli("order_id", *args, strict=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"city", result.stderr)
+        self.assertEqual(json.loads(result.stdout)["columns"][0]["name"], "order_id")
+
+    def test_invalid_requirements(self):
+        for args in [("--min-rows", "-1"), ("--min-rows", "1.5"), ("--require-column", " ")]:
+            with self.subTest(args=args):
+                self.assertEqual(self.cli("a", *args).returncode, 2)
 
     def test_clean(self):
         self.assertEqual(self.cli("a,b\n0,1").returncode, 0)

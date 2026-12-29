@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import sys
 from html import escape
 from collections import Counter
 from pathlib import Path
@@ -86,7 +87,16 @@ def main():
     parser.add_argument("--missing", action="append", default=[""])
     parser.add_argument("--html", metavar="PATH", help="Create a new offline HTML report")
     parser.add_argument("--fail-on-issues", action="store_true", help="Exit 1 on quality issues")
+    parser.add_argument("--min-rows", type=int, default=0, metavar="N",
+                        help="Require at least N valid records")
+    parser.add_argument("--require-column", action="append", default=[], metavar="NAME",
+                        help="Require a header name (case-insensitive, repeatable)")
     args = parser.parse_args()
+    if args.min_rows < 0:
+        parser.error("--min-rows must be nonnegative")
+    required = [name.strip() for name in args.require_column]
+    if "" in required:
+        parser.error("--require-column cannot be blank")
     try:
         report = audit(args.file, args.delimiter, args.missing)
         if args.html:
@@ -95,7 +105,18 @@ def main():
     except (OSError, ValueError, TypeError, csv.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    if args.fail_on_issues and has_issues(report):
+    failed = args.fail_on_issues and has_issues(report)
+    valid = report["valid_records"]
+    if valid < args.min_rows:
+        print(f"Expected at least {args.min_rows} valid records, found {valid}", file=sys.stderr)
+        failed = True
+    if required:
+        headers = {col["name"].casefold() for col in report["columns"]}
+        for name in required:
+            if name.casefold() not in headers:
+                print(f"Missing required column: {name}", file=sys.stderr)
+                failed = True
+    if failed:
         raise SystemExit(1)
 
 
