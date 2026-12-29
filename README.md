@@ -1,34 +1,51 @@
 # DataSarthi
 
-Audit UTF-8 CSV exports before loading them into Pandas or Excel. Python 3.9+
-is enough. The scanner reads one record at a time and leaves the file untouched.
+Catch broken CSV exports before they enter a dashboard or a Pandas notebook. DataSarthi scans one record at a time, needs only Python 3.9+ and leaves the input untouched.
 
-## Try it
+[Run the demo in Colab](https://colab.research.google.com/github/DevilRangbaaz/DataSarthi/blob/main/demo.ipynb) · [Example JSON](example.json) · [Contribution guide](CONTRIBUTING.md)
 
-    python datasarthi.py sample.csv --missing NA
+## Try the sample
 
-Expect 3 valid rows and one short row (data record 3). The city field has
-one padded value and the amount field has one missing value. See example.json.
-Use --delimiter ";" for semicolon exports. Repeat --missing for other markers.
+From a copy of this repository, run
+
+```sh
+python datasarthi.py sample.csv --missing NA --html report.html
+```
+
+Open the newly created report.html in a browser. The sample contains three valid orders and one malformed record. Record 3 lacks an amount field. Record 2 has a padded city and an NA amount. The comma inside "Pune, India" is part of the city.
+
+| Column | Missing | Padded |
+| --- | ---: | ---: |
+| order_id | 0 | 0 |
+| city | 0 | 1 |
+| amount | 1 | 0 |
+
+## Install locally
+
+From the project folder, run `python -m pip install .`. This adds the datasarthi command.
+
+```sh
+datasarthi sample.csv --missing NA --fail-on-issues
+```
+
+JSON goes to standard output. Exit code 0 means the scan completed. With --fail-on-issues, exit code 1 means the scan found malformed records, empty or duplicate headers, missing cells or padded values. Code 2 indicates an input, argument or output error. HTML output uses a new filename to avoid overwriting data.
 
 ## Python
 
-    from datasarthi import audit
-    report = audit("sample.csv", missing=["", "NA"])
-    print(report["columns"])
+```python
+from datasarthi import audit, has_issues, render_html
 
-Header comparisons ignore surrounding spaces and case. Positions start at 1.
-Missing values default to empty or whitespace. Column counts exclude records
-with the wrong field count. The first five malformed record numbers exclude
-the header and count a multiline field as part of one record. Invalid quoting
-can stop parsing. Reports contain header names but omit data values. Review
-column names before sharing. This version does not validate types or dates.
+report = audit("sample.csv", missing=["", "NA"])
+if has_issues(report):
+    print(report["malformed_examples"])
+```
 
-## Contributing
+## Counting rules
 
-Run python -m unittest discover -s tests before opening a pull request.
-Include a small synthetic CSV, expected output and a regression test for
-bugs. Never upload private customer exports. Useful extensions include
-configurable header aliases and an optional failure threshold for CI.
+- Use UTF-8 with or without a BOM. Use `--delimiter ";"` for semicolon exports.
+- Header comparisons ignore outer spaces and case. Repeated names retain separate positions.
+- Empty and whitespace-only cells count as missing by default. Repeat --missing for extra case-insensitive markers. A cell can be both padded and missing.
+- Counts and percentages exclude rows with the wrong number of fields. The first five such records are listed by position after the header. Quoted line breaks stay in the same record.
+- Reports contain column names and aggregate counts. Review the headers before sharing. Invalid quotes can stop parsing. A header-only file has no data to assess. Dates, types and duplicate data rows are outside the current checks.
 
-MIT license. Initial implementation prepared with AI assistance.
+MIT license. Developed with AI assistance.

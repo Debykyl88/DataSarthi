@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+from html import escape
 from collections import Counter
 from pathlib import Path
 
@@ -36,17 +37,66 @@ def audit(path, delimiter=",", missing=("",), sample_limit=5):
                 malformed_examples=examples, columns=columns)
 
 
+def has_issues(report):
+    """Treat structural defects, missing cells and padding as quality issues."""
+    return bool(report["malformed_records"] or any(
+        c["duplicate"] or not c["name"] or c["missing"] or c["padded"]
+        for c in report["columns"]
+    ))
+
+
+def render_html(report):
+    """Render a self-contained report with escaped headers and no row values."""
+    valid = report["valid_records"]
+    invalid = report["malformed_records"]
+    rows = []
+    for c in report["columns"]:
+        name = escape(c["name"]) or "<i>Unnamed</i>"
+        if c["duplicate"]:
+            name += " <small>Duplicate</small>"
+        pct = f'{100 * c["missing"] / valid:.1f}%' if valid else "—"
+        rows.append(f'<tr><td>{c["position"]}</td><th scope="row">{name}</th>'
+                    f'<td>{c["missing"]:,} ({pct})</td><td>{c["padded"]:,}</td></tr>')
+    examples = "".join(f'<li>Record {r["record"]:,} has {r["fields"]} fields. '
+                       f'Expected {len(rows)}.</li>' for r in report["malformed_examples"])
+    detail = f"<h2>First malformed records</h2><ul>{examples}</ul>" if examples else ""
+    status = "Review needed" if has_issues(report) else "Checks passed"
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DataSarthi · CSV audit</title>
+<style>
+body{{background:#f6f6f0;color:#183630;font:16px/1.6 system-ui;margin:6vh auto;padding:0 5%;max-width:860px}}
+header{{border-bottom:2px solid;display:flex;justify-content:space-between;padding-bottom:12px}}
+h1{{font-size:clamp(28px,5vw,46px);letter-spacing:-.04em;margin-bottom:0}}
+section{{overflow:auto}}table{{background:white;width:100%;border-collapse:collapse}}
+td,th{{text-align:left;padding:12px;border-bottom:1px solid #d2ded8;overflow-wrap:anywhere}}
+thead{{background:#155949;color:white}}small{{color:#953e00}}p{{color:#445d56}}
+</style><header><b>DataSarthi</b><span>{status}</span></header>
+<h1>{valid:,} valid records · {invalid:,} malformed</h1>
+<p>{len(rows)} columns. Counts below exclude malformed records.</p>
+<section><table><thead><tr><th>#</th><th>Column</th><th>Missing</th><th>Padded</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table></section>{detail}
+<p>Record numbers start after the header. A quoted multiline field stays in one record.</p></html>"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file")
     parser.add_argument("--delimiter", default=",")
     parser.add_argument("--missing", action="append", default=[""])
+    parser.add_argument("--html", metavar="PATH", help="Create a new offline HTML report")
+    parser.add_argument("--fail-on-issues", action="store_true", help="Exit 1 on quality issues")
     args = parser.parse_args()
     try:
         report = audit(args.file, args.delimiter, args.missing)
+        if args.html:
+            with open(args.html, "x", encoding="utf-8") as output:
+                output.write(render_html(report))
     except (OSError, ValueError, TypeError, csv.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
+    if args.fail_on_issues and has_issues(report):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
