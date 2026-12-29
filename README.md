@@ -20,6 +20,21 @@ Open the newly created report.html in a browser. The sample contains three valid
 | city | 0 | 1 |
 | amount | 1 | 0 |
 
+## Try one change and share the result
+
+In the [Colab demo](https://colab.research.google.com/github/DevilRangbaaz/DataSarthi/blob/main/demo.ipynb), run all cells. Change `003,Mumbai` to `003,Mumbai,250` in the last cell and rerun it. You should see four valid records and zero malformed records. The missing amount in record 2 should remain visible.
+
+[Share feedback](https://github.com/DevilRangbaaz/DataSarthi/issues/new?template=feedback.md) · [Report a bug](https://github.com/DevilRangbaaz/DataSarthi/issues/new?template=bug.md)
+
+GitHub issues are public. Use fictional examples only.
+
+### First contribution
+
+- [Catch a daily export with too few valid records](https://github.com/DevilRangbaaz/DataSarthi/issues/1)
+- [Detect missing column names before import](https://github.com/DevilRangbaaz/DataSarthi/issues/2)
+
+See [all open beginner issues](https://github.com/DevilRangbaaz/DataSarthi/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and check for existing pull requests before starting.
+
 ## Install locally
 
 From the project folder, run `python -m pip install .`. This adds the datasarthi command.
