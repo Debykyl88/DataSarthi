@@ -28,12 +28,9 @@ In the [Colab demo](https://colab.research.google.com/github/DevilRangbaaz/DataS
 
 GitHub issues are public. Use fictional examples only.
 
-### First contribution
+### Contribute
 
-- [Catch a daily export with too few valid records](https://github.com/DevilRangbaaz/DataSarthi/issues/1)
-- [Detect missing column names before import](https://github.com/DevilRangbaaz/DataSarthi/issues/2)
-
-See [all open beginner issues](https://github.com/DevilRangbaaz/DataSarthi/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and check for existing pull requests before starting.
+[Browse open issues](https://github.com/DevilRangbaaz/DataSarthi/issues) or [report a reproducible bug](https://github.com/DevilRangbaaz/DataSarthi/issues/new?template=bug.md). Use fictional data in public reports.
 
 ## Install locally
 

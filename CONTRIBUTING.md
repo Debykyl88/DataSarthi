@@ -6,9 +6,8 @@ For a bug report, include a minimal CSV, the command, Python version, expected c
 
 For a change, add a regression test and explain any change to JSON or exit codes. Keep the default scan streaming and avoid runtime dependencies.
 
-## Useful extensions
+## Test a change
 
-- Add an opt-in minimum row count for empty exports. Keep header-only files valid by default. Cover malformed rows and a boundary of exactly N valid records.
-- Support a required-column list. Document how whitespace, case and duplicate names affect matches. Return positions where helpful without printing cell values.
+Check open issues and pull requests for overlapping work. Include a small CSV fixture that demonstrates the problem. Check the JSON output and exit code separately. For CLI changes, test the new flag alone and together with --fail-on-issues.
 
-Check open issues and pull requests for overlapping work before starting.
+A useful starting point is to try exports from different spreadsheet tools with fictional data. Report differences in quoting, delimiters or whitespace with the smallest example that reproduces the issue.
